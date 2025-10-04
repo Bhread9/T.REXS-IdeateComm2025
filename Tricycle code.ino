@@ -11,8 +11,8 @@
 #define IR_TRIGGER 2
 
 #define DIAMETER 30
-#define DARKNESS_THRESHOLD 3500
-#define SPEED_THRESHOLD 15
+#define DARKNESS_THRESHOLD 2500
+#define SPEED_THRESHOLD 90
 #define SPOKES 6
 
 #define BLYNK_TEMPLATE_ID "ID"
@@ -21,15 +21,16 @@
 
 unsigned long previous_millis_velocity;
 unsigned long previous_millis_lighting;
-unsigned long prev_millis;
+unsigned long prev_millis = 0;
 int prev_state = 0;
 int current_ir = 0;
 int pass = 0;
 bool countable = 1;
 int rps;
 bool crashable = true;
+int deceleration;
 
-const char* ssid = "HOTSPOT";
+const char* ssid = "hotSpot";
 const char* password = "PASSWORD";
 
 const char* mqtt_server = "blynk.cloud";
@@ -37,7 +38,7 @@ const int mqtt_port = 1883;
 
 WiFiClient espClient;
 PubSubClient client(espClient);
- Servo servo1;
+Servo servo1;
 
 String pubTopic = String("ds/") + "V1";
 String pubTopic2 = String("ds/") + "V2";
@@ -59,8 +60,9 @@ void callback(char* topic, byte* message, unsigned int length) {
     Serial.println("crash toggled");
     crashable = true;
     payload = "crash manually resetted";
+    deceleration = 0;
     client.publish(pubTopic.c_str(), payload.c_str());
-    delay(500);
+    delay(1000);
     payload = "No problems";
     client.publish(pubTopic.c_str(), payload.c_str());
   }
@@ -95,9 +97,9 @@ void lighting(unsigned long current_millis){
     }
     else{
       digitalWrite(LED_PIN,LOW);
-    }
-  } 
+    }  
   previous_millis_lighting = current_millis;
+  } 
 }
 
 void servo(int speed){
@@ -111,33 +113,33 @@ void servo(int speed){
 
 void crash(unsigned long current_millis){
   bool state;
-  int deceleration = 1000;
   if (deceleration > 500){
-    state = true;
+    payload = "crashed please send help";
+    crashable = false;
   }
   else{
-    state = false;
+    payload = "No problems";
+    crashable = true;
   }
-  if (state == true){
-      payload = "crashed please send help";
-      crashable = false;
-  }
-  else{
-      payload = "No problems";
-      crashable = true;
-  }
-  if (crashable = false){
+  if (crashable == false){
     client.publish(pubTopic.c_str(), payload.c_str());
+  }
+  if (crashable == false){
+    if (current_millis - prev_millis >= 500){
+      digitalWrite(LED_PIN, HIGH);
+      delay(500);
+      digitalWrite(LED_PIN, LOW);
+      delay(500);
+      prev_millis = current_millis;
+    }
   }
 }
 
 int velocity(unsigned long current_millis) {
   current_ir = analogRead(IR_RECIEVER);
-  Serial.println(current_ir);
   if (prev_state > 3500 && current_ir < 500 && countable == 1) {
     pass++;
     countable = 0;
-    Serial.println(pass);
   }
   if (current_ir >= 3001){
     countable = 1;
@@ -145,10 +147,10 @@ int velocity(unsigned long current_millis) {
 
   }
   if (current_millis - previous_millis_velocity >= 5000) {
-    rps = (pass/ SPOKES) / 5; 
+    rps = pass;
     pass = 0;
     previous_millis_velocity = current_millis; 
-    payload2 = rps; 
+    payload2 += rps; 
     client.publish(pubTopic.c_str(), payload.c_str());
   }
   return rps;
@@ -166,6 +168,7 @@ void setup() {
   pinMode(IR_TRIGGER, OUTPUT);
   servo1.attach(SERVO_PIN1);
   servo1.write(1);
+  deceleration = 1000;
   //IoT
 
   WiFi.begin(ssid, password);
@@ -192,13 +195,4 @@ void loop() {
   lighting(current_millis);
   int speed = velocity(current_millis) * DIAMETER;
   servo(speed);
-  if (crashable = false){
-    if (current_millis - prev_millis >= 500)
-      {
-        digitalWrite(LED_PIN, HIGH);
-        delay(500);
-        digitalWrite(LED_PIN, LOW);
-      }
-
-  }
 }
