@@ -13,7 +13,7 @@
 #define DIAMETER 30
 #define DARKNESS_THRESHOLD 2500
 #define SPEED_THRESHOLD 90
-#define SPOKES 6
+#define SPOKES 1
 
 #define BLYNK_TEMPLATE_ID "ID"
 #define BLYNK_TEMPLATE_NAME "NAME"
@@ -30,7 +30,7 @@ int rps;
 bool crashable = true;
 int deceleration;
 
-const char* ssid = "hotSpot";
+const char* ssid = "WIFI";
 const char* password = "PASSWORD";
 
 const char* mqtt_server = "blynk.cloud";
@@ -146,12 +146,12 @@ int velocity(unsigned long current_millis) {
     prev_state = current_ir;
 
   }
-  if (current_millis - previous_millis_velocity >= 5000) {
-    rps = pass;
+  if (current_millis - previous_millis_velocity >= 1000) {
+    rps = pass / SPOKES;
     pass = 0;
     previous_millis_velocity = current_millis; 
-    payload2 += rps; 
-    client.publish(pubTopic.c_str(), payload.c_str());
+    payload2 = rps; 
+    client.publish(pubTopic2.c_str(), payload2.c_str());
   }
   return rps;
 }
